@@ -29,6 +29,10 @@
     "cdk.out"
   ],
   "include": [
-    "shared/*.json"
-  ],
+  "bin/**/*.ts",
+  "lib/**/*.ts",
+  "lambdas/**/*.ts",
+  "shared/**/*.ts",
+  "shared/*.json"
+]
 }

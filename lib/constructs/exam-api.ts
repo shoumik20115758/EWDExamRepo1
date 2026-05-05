@@ -55,9 +55,13 @@ export class AppApi extends Construct {
     };
 
     const lambdaAFn = new lambdanode.NodejsFunction(this, "lambdaA", {
-      ...appCommonFnProps,
-      entry: `${__dirname}/../../lambdas/lambdaA.ts`,
-    });
+    ...appCommonFnProps,
+    entry: `${__dirname}/../../lambdas/lambdaA.ts`,
+    environment: {
+      TABLE_NAME: table.tableName,
+      REGION: "eu-west-1",
+      },
+  });
 
     const lambdaBFn = new lambdanode.NodejsFunction(this, "lambdaB", {
       ...appCommonFnProps,
@@ -80,6 +84,7 @@ export class AppApi extends Construct {
     });
 
     // Permissions
+    table.grantReadData(lambdaAFn);
     table.grantReadWriteData(lambdaBFn);
 
     // REST App API
@@ -95,7 +100,14 @@ export class AppApi extends Construct {
         allowOrigins: ["*"],
       },
     });
+    const schedules = api.root.addResource("schedules");
 
+    const scheduleByCinema = schedules.addResource("{cinemaId}");
+
+    scheduleByCinema.addMethod(
+      "GET",
+      new apig.LambdaIntegration(lambdaAFn)
+    );
     // Enable this only when required by an endpoint
     // const requestAuthorizer = new apig.RequestAuthorizer(
     //   this,
