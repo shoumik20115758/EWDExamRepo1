@@ -3,9 +3,10 @@ import * as lambdanode from "aws-cdk-lib/aws-lambda-nodejs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as custom from "aws-cdk-lib/custom-resources";
+import * as apig from "aws-cdk-lib/aws-apigateway";
+
 import { Construct } from "constructs";
 import { generateSeedData } from "../../shared/utils";
-import * as apig from "aws-cdk-lib/aws-apigateway";
 
 type AppApiProps = {
   userPoolId: string;
@@ -55,13 +56,13 @@ export class AppApi extends Construct {
     };
 
     const lambdaAFn = new lambdanode.NodejsFunction(this, "lambdaA", {
-    ...appCommonFnProps,
-    entry: `${__dirname}/../../lambdas/lambdaA.ts`,
-    environment: {
-      TABLE_NAME: table.tableName,
-      REGION: "eu-west-1",
+      ...appCommonFnProps,
+      entry: `${__dirname}/../../lambdas/lambdaA.ts`,
+      environment: {
+        TABLE_NAME: table.tableName,
+        REGION: "eu-west-1",
       },
-  });
+    });
 
     const lambdaBFn = new lambdanode.NodejsFunction(this, "lambdaB", {
       ...appCommonFnProps,
@@ -75,12 +76,12 @@ export class AppApi extends Construct {
 
     const authorizerFn = new lambdanode.NodejsFunction(this, "AuthorizerFn", {
       ...appCommonFnProps,
+      entry: `${__dirname}/../../lambdas/auth/authorizer.ts`,
       environment: {
         USER_POOL_ID: props.userPoolId,
         CLIENT_ID: props.userPoolClientId,
         REGION: cdk.Aws.REGION,
       },
-      entry: `${__dirname}/../../lambdas/auth/authorizer.ts`,
     });
 
     // Permissions
@@ -94,12 +95,23 @@ export class AppApi extends Construct {
         stageName: "dev",
       },
       defaultCorsPreflightOptions: {
-        allowHeaders: ["Content-Type", "X-Amz-Date"],
+        allowHeaders: ["Content-Type", "X-Amz-Date", "Cookie"],
         allowMethods: ["OPTIONS", "GET", "POST", "PUT", "PATCH", "DELETE"],
         allowCredentials: true,
         allowOrigins: ["*"],
       },
     });
+
+    const requestAuthorizer = new apig.RequestAuthorizer(
+      this,
+      "RequestAuthorizer",
+      {
+        identitySources: [apig.IdentitySource.header("Cookie")],
+        handler: authorizerFn,
+        resultsCacheTtl: cdk.Duration.minutes(0),
+      }
+    );
+
     const schedules = api.root.addResource("schedules");
 
     const scheduleByCinema = schedules.addResource("{cinemaId}");
@@ -108,15 +120,13 @@ export class AppApi extends Construct {
       "GET",
       new apig.LambdaIntegration(lambdaAFn)
     );
-    // Enable this only when required by an endpoint
-    // const requestAuthorizer = new apig.RequestAuthorizer(
-    //   this,
-    //   "RequestAuthorizer",
-    //   {
-    //     identitySources: [apig.IdentitySource.header("cookie")],
-    //     handler: authorizerFn,
-    //     resultsCacheTtl: cdk.Duration.minutes(0),
-    //   }
-    // );
+
+    schedules.addMethod(
+      "POST",
+      new apig.LambdaIntegration(lambdaBFn),
+      {
+        authorizer: requestAuthorizer,
+      }
+    );
   }
 }

@@ -7,7 +7,7 @@ import {
 } from "aws-lambda";
 
 import axios from "axios"
-import jwt from 'jsonwebtoken'
+import jwt, { Jwt } from 'jsonwebtoken'
 import jwkToPem from "jwk-to-pem";
 
 export type CookieMap = { [key: string]: string } | undefined;
@@ -51,9 +51,9 @@ export const verifyToken = async (
   try {
     const url = `https://cognito-idp.${region}.amazonaws.com/${userPoolId}/.well-known/jwks.json`;
     const { data }: { data: Jwk } = await axios.get(url);
-    const pem = jwkToPem(data.keys[0]);
+    const pem = jwkToPem(data.keys[0] as any);
 
-    return jwt.verify(token, pem, { algorithms: ["RS256"] });
+    return jwt.verify(token, pem, { algorithms: ["RS256"] }) as JwtToken;
   } catch (err) {
     console.log(err);
     return null;

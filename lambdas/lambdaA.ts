@@ -6,11 +6,11 @@ import {
   GetCommand,
 } from "@aws-sdk/lib-dynamodb";
 
-import { DBSchedule, Schedule } from "../shared/types";
+import type { DBSchedule, Schedule } from "../shared/types";
 
 const client = createDDbDocClient();
 
-const headers = {
+const jsonHeaders = {
   "content-type": "application/json",
 };
 
@@ -24,7 +24,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     if (!cinemaId) {
       return {
         statusCode: 400,
-        headers,
+        headers: jsonHeaders,
         body: JSON.stringify({
           message: "Missing cinemaId path parameter",
         }),
@@ -45,7 +45,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       if (!result.Item) {
         return {
           statusCode: 404,
-          headers,
+          headers: jsonHeaders,
           body: JSON.stringify({
             message: `No schedule found for movie ${movieId} in cinema ${cinemaId}`,
           }),
@@ -54,7 +54,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
       return {
         statusCode: 200,
-        headers,
+        headers: jsonHeaders,
         body: JSON.stringify(result.Item.screenNo),
       };
     }
@@ -82,7 +82,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
     return {
       statusCode: 200,
-      headers,
+      headers: jsonHeaders,
       body: JSON.stringify(schedules),
     };
   } catch (error: any) {
@@ -90,8 +90,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
     return {
       statusCode: 500,
-      headers,
+      headers: jsonHeaders,
       body: JSON.stringify({
+        message: "Server error",
         error,
       }),
     };
